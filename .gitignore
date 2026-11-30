@@ -1,0 +1,25 @@
+# Build outputs
+bin/
+obj/
+dist/
+dist-*/
+*.exe
+*.pdb
+*.dll
+*.deps.json
+*.runtimeconfig.json
+*.staticwebassets.endpoints.json
+web.config
+
+# User & runtime state
+config.json
+*.user
+*.suo
+*.bak
+
+# IDE & OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>流放之路2 国服 · 过滤器自动同步控制台</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --bg-elev: #131720;
+      --bg-card: #181d28;
+      --bg-hover: #202736;
+      --border: #283040;
+      --gold: #d4a656;
+      --gold-dim: rgba(212, 166, 86, 0.16);
+      --text: #e7eaf0;
+      --muted: #98a2b3;
+      --ok: #34d399;
+      --ok-bg: rgba(52, 211, 153, 0.12);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.12);
+      --err: #f87171;
+      --err-bg: rgba(248, 113, 113, 0.14);
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.12);
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #1a2030 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      max-width: 1540px;
+      margin: 0 auto;
+      padding: 12px 16px 20px;
+    }
+
+    /* Compact Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand .sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+    }
+
+    button:hover:not(:disabled), .btn:hover {
+      background: var(--bg-hover);
+      border-color: #3c475c;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #c6933d, #a87523);
+      border-color: #deb469;
+      color: #0e1015;
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #d7a652, #b8822b); }
+    .btn-accent { background: var(--blue-bg); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
+    .btn-danger { background: var(--err-bg); border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
+    .btn-sm { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(52, 211, 153, 0.3); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
+    .badge-err { background: var(--err-bg); color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
+    .badge-gold { background: var(--gold-dim); color: var(--gold); border-color: rgba(212, 166, 86, 0.35); }
+    .badge-blue { background: var(--blue-bg); color: #93c5fd; border-color: rgba(96, 165, 250, 0.3); }
+    .badge-muted { background: rgba(148, 163, 184, 0.12); color: var(--muted); border-color: var(--border); }
+
+    /* Two-column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(400px, 0.95fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .side-col {
+      position: sticky;
+      top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    @media (max-width: 1120px) {
+      .side-col { position: static; }
+    }
+
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Compact Top Strip inside Left Column */
+    .status-strip {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 780px) {
+      .status-strip { grid-template-columns: 1fr; }
+    }
+
+    .mini-box {
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      font-size: 12px;
+    }
+    .mini-box.ok { border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.06); }
+    .mini-box.warning { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.07); }
+    .mini-box.conflict { border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.08); }
+
+    .kv-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .kv-row span b { color: var(--text); }
+
+    /* Main Workspace Tabs */
+    .main-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .main-tab {
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .main-tab:hover { background: var(--bg-hover); color: var(--text); }
+    .main-tab.active {
+      background: var(--gold-dim);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Internal scroll area so outer page stays compact */
+    .pane-scroll {
+      max-height: calc(100vh - 295px);
+      min-height: 360px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    @media (max-width: 1120px) {
+      .pane-scroll { max-height: 520px; }
+    }
+
+    .pane-scroll::-webkit-scrollbar, .logs-box::-webkit-scrollbar, .guide-list::-webkit-scrollbar {
+      width: 7px;
+    }
+    .pane-scroll::-webkit-scrollbar-thumb, .logs-box::-webkit-scrollbar-thumb, .guide-list::-webkit-scrollbar-thumb {
+      background: #2f384a;
+      border-radius: 4px;
+    }
+
+    /* Filter Toolbar & Cards */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tab {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--gold-dim);
+      border-color: var(--gold);
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--gold); }
+
+    .folder-group {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.015);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .folder-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--bg-card);
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+    }
+    .folder-head:hover { background: var(--bg-hover); }
+    .folder-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .folder-arrow { font-size: 11px; color: var(--gold); width: 14px; display: inline-block; }
+    .folder-body { padding: 10px 12px; border-top: 1px solid var(--border); }
+
+    .filter-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 9px;
+    }
+
+    .filter-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .filter-card.selected {
+      border-color: rgba(212, 166, 86, 0.72);
+      background: linear-gradient(180deg, rgba(212, 166, 86, 0.07), var(--bg-card));
+    }
+    .filter-card.is-active { box-shadow: 0 0 0 1px var(--ok); }
+
+    .fc-top { display: flex; align-items: flex-start; gap: 8px; }
+    .fc-top input[type="checkbox"] {
+      width: 16px; height: 16px; margin-top: 2px;
+      accent-color: var(--gold); cursor: pointer; flex-shrink: 0;
+    }
+    .fc-title { font-weight: 600; font-size: 13px; word-break: break-word; }
+    .fc-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .fc-desc { font-size: 11.5px; color: var(--muted); }
+    .fc-foot {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; padding-top: 7px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.08);
+      font-size: 11.5px; color: var(--muted);
+    }
+
+    /* Local Table */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+    tr:hover td { background: rgba(255, 255, 255, 0.025); }
+    tr.previewing-row td { background: rgba(96, 165, 250, 0.08); }
+
+    /* Inline SVG Preview Panel in Right Sidebar */
+    .svg-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .svg-stage-wrap {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #07090d;
+      position: relative;
+    }
+    .svg-stage-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Side Version Guide */
+    .guide-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .guide-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .guide-row b { color: var(--gold); }
+    .guide-row.rec { border-color: rgba(52, 211, 153, 0.45); }
+
+    /* Forms & Logs */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input[type="text"], .field select { width: 100%; }
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12.5px; margin-top: 8px; cursor: pointer;
+    }
+    .checkbox-row input { width: 15px; height: 15px; accent-color: var(--gold); }
+
+    .logs-box {
+      background: #090b0f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      max-height: 360px;
+      overflow-y: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+    }
+    .log-line { margin-bottom: 4px; }
+    .log-time { color: #64748b; }
+    .log-INFO { color: #93c5fd; }
+    .log-WARN { color: var(--warn); }
+    .log-ERROR { color: var(--err); }
+
+    .note {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+      border-left: 3px solid var(--gold);
+      padding: 6px 10px;
+      border-radius: 0 6px 6px 0;
+      margin-top: 8px;
+    }
+
+    .toast {
+      position: fixed; right: 18px; bottom: 18px;
+      padding: 10px 14px; border-radius: 8px;
+      background: #1e293b; border: 1px solid var(--gold);
+      color: var(--text); font-size: 12.5px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      z-index: 999; max-width: 420px; display: none;
+    }
+
+    dialog {
+      background: var(--bg-elev); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      width: min(920px, 94vw); max-height: 88vh; padding: 0;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+    }
+    .modal-body { padding: 14px 16px; overflow: auto; max-height: 74vh; }
+    pre {
+      margin: 0; font-family: Consolas, monospace; font-size: 12px;
+      white-space: pre-wrap; word-break: break-word; color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <h1>
+          流放之路2 国服 · 过滤器自动同步控制台
+          <span id="remoteVersionBadge" class="badge badge-gold">尚未拉取仓库</span>
+        </h1>
+        <div class="sub">
+          同步源：<code>NeverSink 官方流放之路2仓库</code> · 本地目录：<code id="hdrTargetDir">加载中...</code>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btnRefreshRemote" class="btn-accent" onclick="fetchRemoteCatalog(true)">刷新 GitHub 列表</button>
+        <button id="btnSyncNow" class="btn-primary" onclick="syncSelected()">同步已选过滤器</button>
+        <a class="btn" href="https://www.filterblade.xyz/?game=Poe2" target="_blank" rel="noopener noreferrer" title="本工具不内置编辑器，需要自定义修改颜色或规则请前往 NeverSink 官方网页">去官网网页编辑 ↗</a>
+        <button onclick="openFolder()">打开游戏目录</button>
+        <button class="btn-danger" onclick="shutdownServer()">退出程序</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Left Main Column -->
+      <div class="main-col">
+        <!-- Compact Status Strip -->
+        <div class="status-strip">
+          <section class="card" style="padding:11px 13px;">
+            <div class="card-header" style="margin-bottom:7px;">
+              <h2 class="card-title" style="font-size:13.5px;">
+                WeGame 过滤冲突检测
+                <span id="wegameBadge" class="badge badge-muted">检测中</span>
+              </h2>
+              <div style="display:flex; gap:6px;">
+                <button class="btn-sm" onclick="refreshWeGame()">重测</button>
+                <button id="btnCleanupWeGame" class="btn-sm btn-danger" style="display:none;" onclick="cleanupWeGame()">清理残留</button>
+                <button class="btn-sm" onclick="document.getElementById('wegameDetailDialog').showModal()">详情</button>
+              </div>
+            </div>
+            <div id="wegameBox" class="mini-box">
+              <div style="font-weight:600;" id="wegameTitle">正在检测...</div>
+              <div id="wegameSummaryShort" style="color:var(--muted); margin-top:2px;"></div>
+            </div>
+            <div id="iniFixBar" style="margin-top:8px; display:none;">
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select id="iniTargetSelect" style="flex:1; min-width:150px;"></select>
+                <button class="btn-primary btn-sm" onclick="fixIniPointer()">改写配置 .ini</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" style="padding:11px 13px;">
+            <div class="card-header" style="margin-bottom:7px;">
+              <h2 class="card-title" style="font-size:13.5px;">同步概览与当前主用</h2>
+              <button class="btn-sm" onclick="switchMainTab('settings')">设置</button>
+            </div>
+            <div class="mini-box">
+              <div>当前主用：<b id="activeFilterText" style="color:var(--ok);">未设置</b></div>
+              <div class="kv-row">
+                <span>已勾选：<b id="selectedCountText">0 个</b></span>
+                <span>同步版本：<b id="lastSyncVerText">暂无</b></span>
+                <span>同步时间：<b id="lastSyncTimeText">暂无</b></span>
+              </div>
+            </div>
+            <div class="kv-row" style="margin-top:7px;">
+              <span>WeGame：<b id="wgRunning">-</b></span>
+              <span>游戏进程：<b id="gameRunning">-</b></span>
+              <span>配置指向：<b id="iniFilterVal">-</b></span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tabbed Workspace Card -->
+        <section class="card" style="flex:1;">
+          <div class="main-tabs">
+            <div class="main-tab active" data-tab="local" onclick="switchMainTab('local')">
+              本地已安装过滤器 <span id="localCountBadge" class="badge badge-muted" style="margin-left:4px;">0</span>
+            </div>
+            <div class="main-tab" data-tab="remote" onclick="switchMainTab('remote')">
+              GitHub 仓库挑选 <span id="remoteCountBadge" class="badge badge-muted" style="margin-left:4px;">未拉取</span>
+            </div>
+            <div class="main-tab" data-tab="settings" onclick="switchMainTab('settings')">网络与同步设置</div>
+            <div class="main-tab" data-tab="logs" onclick="switchMainTab('logs')">运行日志</div>
+          </div>
+
+          <!-- Pane 1: Local Installed Filters -->
+          <div id="pane-local" class="tab-pane active">
+            <div class="toolbar" style="margin-bottom:8px;">
+              <span style="font-size:12px; color:var(--muted);">点击任意过滤器的「效果预览」，可在右侧直接生成 SVG 掉落效果模拟图。</span>
+              <div style="display:flex; gap:6px;">
+                <button class="btn-sm" onclick="switchMainTab('remote')">去仓库挑选新版本</button>
+                <button class="btn-sm" onclick="loadStatus()">刷新本地</button>
+              </div>
+            </div>
+            <div class="pane-scroll" id="localTableWrap"></div>
+          </div>
+
+          <!-- Pane 2: Remote GitHub Repository (Grouped by Folder) -->
+          <div id="pane-remote" class="tab-pane">
+            <div class="toolbar">
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                <button class="btn-sm" onclick="selectRecommended()">一键选推荐（半严格+严格）</button>
+                <button class="btn-sm" onclick="selectAllDefault()">全选根目录</button>
+                <button class="btn-sm" onclick="expandAllFolders()">全部展开</button>
+                <button class="btn-sm" onclick="collapseAllFolders()">全部收起</button>
+                <button class="btn-sm" onclick="clearSelection()">清空</button>
+              </div>
+              <input type="text" id="searchInput" placeholder="搜索文件名 / 严格度 / 文件夹..." oninput="renderRemoteList()" style="width:210px;" />
+            </div>
+            <div class="tabs" id="styleTabs" style="margin-bottom:10px;"></div>
+            <div class="pane-scroll" id="remoteContainer">
+              <div style="padding:36px 16px; text-align:center; color:var(--muted);">
+                点击顶部 <b>「刷新 GitHub 列表」</b> 获取 NeverSink 仓库全部版本并自动按文件夹分组。
+              </div>
+            </div>
+          </div>
+
+          <!-- Pane 3: Settings -->
+          <div id="pane-settings" class="tab-pane">
+            <div class="pane-scroll">
+              <div class="form-grid">
+                <div class="field" style="grid-column: 1 / -1;">
+                  <label>本地过滤器目标文件夹（国服与国际服默认相同）</label>
+                  <input type="text" id="cfgTargetDir" />
+                </div>
+                <div class="field">
+                  <label>GitHub 访问代理模式</label>
+                  <select id="cfgProxyMode" onchange="toggleCustomProxy()">
+                    <option value="system">自动跟随 Windows 系统代理</option>
+                    <option value="direct">直连（不使用代理）</option>
+                    <option value="custom">自定义代理地址</option>
+                  </select>
+                </div>
+                <div class="field" id="customProxyField">
+                  <label>自定义代理地址</label>
+                  <input type="text" id="cfgCustomProxy" placeholder="http://127.0.0.1:7890" />
+                </div>
+                <div class="field">
+                  <label>GitHub 加速镜像前缀（可选，留空表示直连 GitHub）</label>
+                  <input type="text" id="cfgMirrorPrefix" placeholder="例如 https://gh-proxy.com/" />
+                </div>
+                <div class="field">
+                  <label>定时后台检查更新间隔</label>
+                  <select id="cfgAutoInterval">
+                    <option value="0">关闭定时轮询（手动同步）</option>
+                    <option value="60">每 1 小时</option>
+                    <option value="360">每 6 小时</option>
+                    <option value="720">每 12 小时</option>
+                    <option value="1440">每 24 小时</option>
+                  </select>
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="cfgAutoOnStart" />
+                <span>启动本工具时，自动检查并同步已勾选的过滤器</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="cfgStripSounds" />
+                <span>安全音效模式：自动将自定义音效指令转为可选加载（防止本地缺少音频文件时游戏加载报错）</span>
+              </label>
+              <div style="margin-top:14px;">
+                <button class="btn-primary" onclick="saveSettings()">保存设置</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pane 4: Logs -->
+          <div id="pane-logs" class="tab-pane">
+            <div class="toolbar">
+              <span style="font-size:12px; color:var(--muted);">记录拉取、同步与游戏配置检查状态</span>
+              <button class="btn-sm" onclick="loadStatus()">刷新日志</button>
+            </div>
+            <div class="logs-box" id="logsBox"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Sticky Sidebar: Direct SVG Preview + Version Guide -->
+      <aside class="side-col">
+        <!-- SVG Preview Card -->
+        <section class="card">
+          <div class="card-header" style="margin-bottom:6px;">
+            <h2 class="card-title">
+              实时效果预览（SVG 图）
+              <span id="lootPreviewStats" class="badge badge-gold">等待加载</span>
+            </h2>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-sm" onclick="downloadPreviewSvg()">保存 SVG</button>
+              <button class="btn-sm btn-accent" onclick="openZoomSvg()">放大查看</button>
+            </div>
+          </div>
+          <div id="lootPreviewSub" style="font-size:11.5px; color:var(--muted); margin-bottom:8px; word-break:break-all;">
+            尚未选择要预览的过滤器
+          </div>
+          <div class="svg-controls">
+            <select id="previewAreaLevel" onchange="reloadLootPreview()" style="padding:4px 8px; font-size:12px;">
+              <option value="25">25 级（剧情开荒）</option>
+              <option value="68">68 级（异界初期）</option>
+              <option value="78" selected>78 级（异界中后期）</option>
+              <option value="82">82 级（终局 T15+）</option>
+            </select>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="previewShowHidden" checked onchange="renderLootPreviewSvg()" style="accent-color:var(--gold);" />
+              <span>显示被隐藏项</span>
+            </label>
+          </div>
+          <div class="svg-stage-wrap" id="svgStageWrap">
+            <div style="padding:46px 16px; text-align:center; color:var(--muted); font-size:12.5px;">
+              同步本地过滤器或刷新 GitHub 列表后，这里会自动展示掉落过滤效果 SVG 预览图。
+            </div>
+          </div>
+        </section>
+
+        <!-- Side Multi-Version Filter Guide -->
+        <section class="card">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h2 class="card-title">多版本过滤器说明（侧边速查）</h2>
+            <a class="btn btn-sm" href="https://www.filterblade.xyz/?game=Poe2" target="_blank" rel="noopener noreferrer">官网编辑 ↗</a>
+          </div>
+          <div class="guide-list">
+            <div class="guide-row">
+              <b>0 档 · 极宽松 / 1 档 · 常规</b>：显示绝大多数白蓝黄装。仅适合 1 级极早期开荒或自强模式。
+            </div>
+            <div class="guide-row rec">
+              <b>2 档 · 半严格（新手/开荒最推荐）</b>：屏蔽明显垃圾白装，保留过渡装备、实用底材与全部基础通货。
+            </div>
+            <div class="guide-row rec">
+              <b>3 档 · 严格（异界刷图主力）</b>：进入异界后的平衡首选，隐藏低阶杂物，保留高物等底材与主流掉落。
+            </div>
+            <div class="guide-row">
+              <b>4 档 · 非常严格</b>：中后期高速刷图用，隐藏绝大多数普通稀有装，画面非常清爽。
+            </div>
+            <div class="guide-row">
+              <b>5 档 · 终极严格 / 6 档 · 极度严格</b>：极限终局高掉率策略用，只留顶级通货与极少数顶级底材，切勿开荒使用。
+            </div>
+            <div class="guide-row">
+              <b>关于子文件夹风格（暗黑 / 极简 / 光环等）</b>：不同文件夹<b>只改配色与光柱外观，不改筛选规则</b>；不确定时选「根目录经典默认」即可。
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Source Code Modal -->
+  <dialog id="previewDialog">
+    <div class="modal-head">
+      <strong id="previewTitle">过滤器源码预览</strong>
+      <button class="btn-sm" onclick="document.getElementById('previewDialog').close()">关闭</button>
+    </div>
+    <div class="modal-body">
+      <pre id="previewContent"></pre>
+    </div>
+  </dialog>
+
+  <!-- Zoomed SVG Modal -->
+  <dialog id="zoomSvgDialog" style="width:min(1120px, 95vw);">
+    <div class="modal-head">
+      <strong id="zoomSvgTitle">SVG 效果放大预览</strong>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-sm" onclick="downloadPreviewSvg()">保存 SVG 文件</button>
+        <button class="btn-sm" onclick="document.getElementById('zoomSvgDialog').close()">关闭</button>
+      </div>
+    </div>
+    <div class="modal-body" id="zoomSvgBody" style="background:#07090d;"></div>
+  </dialog>
+
+  <!-- WeGame Details Modal -->
+  <dialog id="wegameDetailDialog">
+    <div class="modal-head">
+      <strong>WeGame 冲突检测详情与排查指引</strong>
+      <button class="btn-sm" onclick="document.getElementById('wegameDetailDialog').close()">关闭</button>
+    </div>
+    <div class="modal-body" style="font-size:13px;">
+      <div id="wegameDetailSummary" style="margin-bottom:10px;"></div>
+      <div class="kv-row" style="margin-bottom:10px;">
+        <span>WeGameFilters 目录：<b id="wgDirDetail">-</b></span>
+      </div>
+      <div id="iniFilesInfo" style="color:var(--muted); margin-bottom:10px;"></div>
+      <div class="note" id="wgLimitationNote"></div>
+      <div class="note" style="margin-top:10px;">
+        <b>手动确认步骤：</b><br/>
+        1. 打开 WeGame → 进入《流放之路：降临》专区 → 右下角【助手设置 → 游戏辅助 → 物品掉落过滤】确认开关为<b>关闭</b>；<br/>
+        2. 如存在残留 `WeGameFilters` 目录，点击「清理残留」将其安全备份移走；<br/>
+        3. 在本地过滤器列表中点击「设为当前使用」，或在上方直接改写 `.ini` 指向本地过滤器。
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let state = {
+      config: null,
+      remoteCatalog: null,
+      localFilters: [],
+      weGame: null,
+      selectedSet: new Set(),
+      activeMainTab: 'local',
+      activeFolderTab: 'ALL',
+      expandedFolders: new Set(['ROOT']),
+      previewCtx: { sourceType: 'local', target: '', displayName: '', data: null, svgMarkup: '' }
+    };
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.borderColor = isError ? 'var(--err)' : 'var(--gold)';
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4200);
+    }
+
+    function fmtBytes(bytes) {
+      if (!bytes && bytes !== 0) return '-';
+      if (bytes < 1024) return bytes + ' B';
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '暂无';
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleString('zh-CN');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function api(url, options = {}) {
+      const resp = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+      });
+      const text = await resp.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
+      if (!resp.ok) {
+        throw new Error(data?.detail || data?.message || data?.title || ('HTTP ' + resp.status));
+      }
+      return data;
+    }
+
+    function switchMainTab(tabName) {
+      state.activeMainTab = tabName;
+      document.querySelectorAll('.main-tab').forEach(el => {
+        el.classList.toggle('active', el.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-pane').forEach(el => {
+        el.classList.toggle('active', el.id === 'pane-' + tabName);
+      });
+    }
+
+    async function loadStatus() {
+      try {
+        const data = await api('/api/status');
+        state.config = data.config;
+        state.weGame = data.weGame;
+        state.localFilters = data.localFilters || [];
+        if (data.remoteCatalog) {
+          state.remoteCatalog = data.remoteCatalog;
+        }
+        state.selectedSet = new Set(data.config.selectedFilterPaths || []);
+
+        renderConfig();
+        renderWeGame();
+        renderLocalFilters();
+        renderLogs(data.logs || []);
+        if (state.remoteCatalog) {
+          renderStyleTabs();
+          renderRemoteList();
+        }
+        updateSummary();
+
+        // Auto-load SVG preview on initial visit if none loaded yet
+        if (!state.previewCtx.data) {
+          await autoLoadInitialPreview();
+        }
+      } catch (e) {
+        showToast('加载状态失败：' + e.message, true);
+      }
+    }
+
+    async function autoLoadInitialPreview() {
+      if (state.localFilters.length > 0) {
+        const preferred = state.localFilters.find(f => f.isActiveInConfig)
+          || state.localFilters.find(f => f.fileName.includes('2-SEMI-STRICT'))
+          || state.localFilters[0];
+        await openLootPreview('local', preferred.fileName, preferred.fileName);
+        return;
+      }
+      if (state.remoteCatalog?.filters?.length > 0) {
+        const preferred = state.remoteCatalog.filters.find(f => f.isRecommended)
+          || state.remoteCatalog.filters[0];
+        await openLootPreview('remote', preferred.repoPath, preferred.outputFileName);
+      }
+    }
+
+    function renderConfig() {
+      const c = state.config;
+      document.getElementById('hdrTargetDir').textContent = c.targetFilterDir;
+      document.getElementById('cfgTargetDir').value = c.targetFilterDir || '';
+      document.getElementById('cfgProxyMode').value = c.proxyMode || 'system';
+      document.getElementById('cfgCustomProxy').value = c.customProxyUrl || '';
+      document.getElementById('cfgMirrorPrefix').value = c.githubMirrorPrefix || '';
+      document.getElementById('cfgAutoInterval').value = String(c.autoSyncIntervalMinutes || 0);
+      document.getElementById('cfgAutoOnStart').checked = !!c.autoSyncOnStart;
+      document.getElementById('cfgStripSounds').checked = !!c.stripCustomSounds;
+      toggleCustomProxy();
+    }
+
+    function toggleCustomProxy() {
+      const mode = document.getElementById('cfgProxyMode').value;
+      document.getElementById('customProxyField').style.display = mode === 'custom' ? 'block' : 'none';
+    }
+
+    function updateSummary() {
+      const c = state.config;
+      document.getElementById('activeFilterText').textContent = c?.activeFilterFileName || '未指定';
+      document.getElementById('selectedCountText').textContent = `${state.selectedSet.size} 个`;
+      document.getElementById('lastSyncVerText').textContent = c?.lastSyncedVersion || '暂无';
+      document.getElementById('lastSyncTimeText').textContent = fmtTime(c?.lastSyncedAt);
+      document.getElementById('localCountBadge').textContent = String(state.localFilters.length);
+
+      const badge = document.getElementById('remoteVersionBadge');
+      if (state.remoteCatalog) {
+        badge.textContent = `仓库最新：${state.remoteCatalog.versionTag}`;
+        badge.className = 'badge badge-ok';
+        document.getElementById('remoteCountBadge').textContent = `${state.remoteCatalog.filters.length} 个`;
+      }
+    }
+
+    function renderWeGame() {
+      const wg = state.weGame;
+      if (!wg) return;
+
+      const box = document.getElementById('wegameBox');
+      box.className = 'mini-box ' + wg.overallStatus;
+      document.getElementById('wegameTitle').textContent = wg.statusTitle;
+      document.getElementById('wegameSummaryShort').textContent =
+        wg.weGameFiltersFolderExists ? `发现 WeGameFilters (${wg.weGameFiltersFileCount} 个文件)` : '本地无残留与冲突';
+
+      const wgBadge = document.getElementById('wegameBadge');
+      if (wg.overallStatus === 'ok') { wgBadge.textContent = '正常'; wgBadge.className = 'badge badge-ok'; }
+      else if (wg.overallStatus === 'warning') { wgBadge.textContent = '有残留'; wgBadge.className = 'badge badge-warn'; }
+      else { wgBadge.textContent = '冲突'; wgBadge.className = 'badge badge-err'; }
+
+      document.getElementById('wgRunning').textContent = wg.isWeGameRunning ? '运行中' : '未运行';
+      document.getElementById('gameRunning').textContent = wg.isGameRunning ? '运行中' : '未运行';
+      document.getElementById('iniFilterVal').textContent = wg.activeIniFilterValue || '未指向';
+      document.getElementById('wegameDetailSummary').textContent = wg.summary;
+      document.getElementById('wgDirDetail').textContent = wg.weGameFiltersFolderExists
+        ? `${(wg.foundWeGameFilterDirs || []).join('；')} (${wg.weGameFiltersFileCount} 个文件)`
+        : '未发现';
+      document.getElementById('wgLimitationNote').textContent = wg.honestLimitationNote;
+
+      document.getElementById('btnCleanupWeGame').style.display =
+        wg.weGameFiltersFolderExists ? 'inline-flex' : 'none';
+
+      const iniBar = document.getElementById('iniFixBar');
+      const inspections = wg.iniInspections || [];
+      if (inspections.length > 0) {
+        iniBar.style.display = 'block';
+        const sel = document.getElementById('iniTargetSelect');
+        const currentActive = state.config?.activeFilterFileName || '';
+        const localOpts = (state.localFilters || []).map(f => {
+          const safe = escapeHtml(f.fileName);
+          const selected = currentActive && f.fileName.toLowerCase() === currentActive.toLowerCase() ? 'selected' : '';
+          return `<option value="${safe}" ${selected}>指向本地：${safe}</option>`;
+        }).join('');
+        sel.innerHTML = `<option value="">清空指向（item_filter=）</option>${localOpts}`;
+        document.getElementById('iniFilesInfo').textContent =
+          '检测到的配置文件：' + inspections.map(i => `${i.iniFileName} (item_filter=${i.itemFilterValue || '空'})`).join('；');
+      } else {
+        iniBar.style.display = 'none';
+        document.getElementById('iniFilesInfo').textContent = '尚未检测到游戏 *production*Config*.ini 文件。';
+      }
+    }
+
+    async function fixIniPointer() {
+      const targetFilterName = document.getElementById('iniTargetSelect').value;
+      const desc = targetFilterName
+        ? `把游戏 .ini 中的 item_filter 改写为 "${targetFilterName}"`
+        : '清空游戏 .ini 中的 item_filter 指向（取消指向 WeGameFilters）';
+      if (!confirm(`确定要${desc}吗？修改前会自动生成 .bak 备份。`)) return;
+      try {
+        const res = await api('/api/wegame-fix-ini', {
+          method: 'POST',
+          body: JSON.stringify({ targetFilterName: targetFilterName || null })
+        });
+        showToast(res.message);
+        await loadStatus();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function refreshWeGame() {
+      try {
+        state.weGame = await api('/api/wegame-check');
+        renderWeGame();
+        showToast('WeGame 检测已刷新');
+      } catch (e) {
+        showToast('检测失败：' + e.message, true);
+      }
+    }
+
+    async function cleanupWeGame() {
+      if (!confirm('将把 WeGameFilters 目录移动备份为 WeGameFilters_Backup_...，不会直接永久删除。确认继续？')) return;
+      try {
+        const res = await api('/api/wegame-cleanup', { method: 'POST' });
+        showToast(res.message);
+        await loadStatus();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function fetchRemoteCatalog(force = false) {
+      const btn = document.getElementById('btnRefreshRemote');
+      btn.disabled = true;
+      btn.textContent = '拉取中...';
+      try {
+        const catalog = await api('/api/remote-catalog?force=' + (force ? 'true' : 'false'));
+        state.remoteCatalog = catalog;
+        if (state.selectedSet.size === 0 && catalog.filters?.length) {
+          catalog.filters.filter(f => f.isRecommended).forEach(f => state.selectedSet.add(f.repoPath));
+        }
+        renderStyleTabs();
+        renderRemoteList();
+        updateSummary();
+        switchMainTab('remote');
+        if (!state.previewCtx.data) {
+          await autoLoadInitialPreview();
+        }
+        showToast(`已加载 ${catalog.versionTag}（共 ${catalog.filters.length} 个过滤器）`);
+      } catch (e) {
+        showToast('拉取失败（可在设置中配置代理或镜像）：' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '刷新 GitHub 列表';
+      }
+    }
+
+    function renderStyleTabs() {
+      const wrap = document.getElementById('styleTabs');
+      if (!state.remoteCatalog) { wrap.innerHTML = ''; return; }
+      const folderMap = new Map();
+      for (const f of state.remoteCatalog.filters) {
+        const key = f.repoFolder || 'ROOT';
+        if (!folderMap.has(key)) {
+          const shortName = key === 'ROOT' ? '根目录（经典默认）' : f.styleLabel;
+          folderMap.set(key, { key, shortName, count: 0 });
+        }
+        folderMap.get(key).count++;
+      }
+
+      const tabs = [
+        `<div class="${state.activeFolderTab === 'ALL' ? 'tab active' : 'tab'}" data-folder="ALL" onclick="setFolderTab(this.dataset.folder)">全部 (${state.remoteCatalog.filters.length})</div>`
+      ];
+      for (const info of folderMap.values()) {
+        const cls = state.activeFolderTab === info.key ? 'tab active' : 'tab';
+        tabs.push(`<div class="${cls}" data-folder="${escapeHtml(info.key)}" onclick="setFolderTab(this.dataset.folder)">${escapeHtml(info.shortName)} (${info.count})</div>`);
+      }
+      wrap.innerHTML = tabs.join('');
+    }
+
+    function setFolderTab(folderKey) {
+      state.activeFolderTab = folderKey;
+      if (folderKey !== 'ALL') state.expandedFolders.add(folderKey);
+      renderStyleTabs();
+      renderRemoteList();
+    }
+
+    function toggleFolder(folderKey) {
+      if (state.expandedFolders.has(folderKey)) state.expandedFolders.delete(folderKey);
+      else state.expandedFolders.add(folderKey);
+      renderRemoteList();
+    }
+
+    function expandAllFolders() {
+      if (!state.remoteCatalog) return;
+      state.remoteCatalog.filters.forEach(f => state.expandedFolders.add(f.repoFolder || 'ROOT'));
+      renderRemoteList();
+    }
+
+    function collapseAllFolders() {
+      state.expandedFolders.clear();
+      renderRemoteList();
+    }
+
+    function selectFolder(folderKey, checked, ev) {
+      if (ev) ev.stopPropagation();
+      if (!state.remoteCatalog) return;
+      state.remoteCatalog.filters
+        .filter(f => (f.repoFolder || 'ROOT') === folderKey)
+        .forEach(f => {
+          if (checked) state.selectedSet.add(f.repoPath);
+          else state.selectedSet.delete(f.repoPath);
+        });
+      updateSummary();
+      renderRemoteList();
+    }
+
+    function renderRemoteList() {
+      const container = document.getElementById('remoteContainer');
+      if (!state.remoteCatalog) return;
+
+      const kw = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const filtered = state.remoteCatalog.filters.filter(f => {
+        const folderKey = f.repoFolder || 'ROOT';
+        if (state.activeFolderTab !== 'ALL' && folderKey !== state.activeFolderTab) return false;
+        if (!kw) return true;
+        return (f.outputFileName + ' ' + f.strictnessLabel + ' ' + f.styleLabel + ' ' + f.repoFolderLabel + ' ' + f.strictnessDescription)
+          .toLowerCase().includes(kw);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);">没有符合条件的过滤器。</div>';
+        return;
+      }
+
+      const groups = new Map();
+      for (const f of filtered) {
+        const folderKey = f.repoFolder || 'ROOT';
+        if (!groups.has(folderKey)) {
+          groups.set(folderKey, {
+            key: folderKey,
+            label: f.repoFolderLabel || (folderKey === 'ROOT' ? '根目录（经典默认风格）' : folderKey),
+            styleDesc: f.styleDescription,
+            items: []
+          });
+        }
+        groups.get(folderKey).items.push(f);
+      }
+
+      container.innerHTML = Array.from(groups.values()).map(g => {
+        const selectedInGroup = g.items.filter(i => state.selectedSet.has(i.repoPath)).length;
+        const installedInGroup = g.items.filter(i => i.isInstalled).length;
+        const hasActiveInGroup = g.items.some(i => i.isActive);
+        const isExpanded = !!kw || state.activeFolderTab !== 'ALL' || state.expandedFolders.has(g.key);
+        const safeKey = escapeHtml(g.key);
+        const allSelected = selectedInGroup === g.items.length && g.items.length > 0;
+
+        const cardsHtml = g.items.map(f => {
+          const checked = state.selectedSet.has(f.repoPath);
+          const cardCls = ['filter-card', checked ? 'selected' : '', f.isActive ? 'is-active' : ''].filter(Boolean).join(' ');
+          const safePath = escapeHtml(f.repoPath);
+          const safeOut = escapeHtml(f.outputFileName);
+          return `
+            <div class="${cardCls}">
+              <div>
+                <div class="fc-top">
+                  <input type="checkbox" ${checked ? 'checked' : ''} data-path="${safePath}" onchange="toggleSelect(this.dataset.path, this.checked)" />
+                  <div style="flex:1;">
+                    <div class="fc-title">${safeOut}</div>
+                    <div class="fc-badges">
+                      <span class="badge badge-gold">${escapeHtml(f.strictnessLabel)}</span>
+                      ${f.isRecommended ? '<span class="badge badge-ok">新手/开荒推荐</span>' : ''}
+                      ${f.isInstalled ? '<span class="badge badge-muted">本地已装</span>' : ''}
+                      ${f.isActive ? '<span class="badge badge-ok">当前使用中</span>' : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="fc-desc" style="margin-top:6px;">
+                  <b>适用：</b>${escapeHtml(f.recommendedFor)}
+                </div>
+              </div>
+              <div class="fc-foot">
+                <span>${fmtBytes(f.sizeBytes)}</span>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                  <button class="btn-sm btn-accent" data-target="${safePath}" data-name="${safeOut}" onclick="openLootPreview('remote', this.dataset.target, this.dataset.name)">预览 SVG</button>
+                  ${f.isInstalled
+                    ? `<button class="btn-sm ${f.isActive ? 'btn-primary' : ''}" data-name="${safeOut}" onclick="setActiveFilter(this.dataset.name)">${f.isActive ? '已启用' : '设为当前使用'}</button>`
+                    : `<button class="btn-sm" data-path="${safePath}" data-name="${safeOut}" onclick="syncSingle(this.dataset.path, this.dataset.name)">下载并启用</button>`
+                  }
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="folder-group">
+            <div class="folder-head" data-folder="${safeKey}" onclick="toggleFolder(this.dataset.folder)">
+              <div class="folder-title-wrap">
+                <span class="folder-arrow">${isExpanded ? '▼' : '▶'}</span>
+                <strong>${escapeHtml(g.label)}</strong>
+                <span class="badge badge-muted">${g.items.length} 个</span>
+                ${selectedInGroup > 0 ? `<span class="badge badge-gold">已选 ${selectedInGroup}</span>` : ''}
+                ${installedInGroup > 0 ? `<span class="badge badge-blue">已装 ${installedInGroup}</span>` : ''}
+                ${hasActiveInGroup ? `<span class="badge badge-ok">含主用</span>` : ''}
+              </div>
+              <div onclick="event.stopPropagation()">
+                <button class="btn-sm" data-folder="${safeKey}" data-checked="${allSelected ? '0' : '1'}" onclick="selectFolder(this.dataset.folder, this.dataset.checked === '1', event)">
+                  ${allSelected ? '取消本组' : '全选本组'}
+                </button>
+              </div>
+            </div>
+            ${isExpanded ? `
+              <div class="folder-body">
+                <div style="font-size:11.5px; color:var(--muted); margin-bottom:8px;">风格说明：${escapeHtml(g.styleDesc)}</div>
+                <div class="filter-list">${cardsHtml}</div>
+              </div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    function toggleSelect(repoPath, isChecked) {
+      if (isChecked) state.selectedSet.add(repoPath);
+      else state.selectedSet.delete(repoPath);
+      updateSummary();
+      renderRemoteList();
+    }
+
+    function selectRecommended() {
+      if (!state.remoteCatalog) { showToast('请先点击「刷新 GitHub 列表」', true); return; }
+      state.selectedSet.clear();
+      state.remoteCatalog.filters
+        .filter(f => (f.repoFolder === 'ROOT' || f.styleName === 'Default') && (f.strictnessOrder === 2 || f.strictnessOrder === 3))
+        .forEach(f => state.selectedSet.add(f.repoPath));
+      state.expandedFolders.add('ROOT');
+      updateSummary();
+      renderRemoteList();
+      showToast('已勾选根目录经典默认风格的「半严格」和「严格」');
+    }
+
+    function selectAllDefault() {
+      if (!state.remoteCatalog) { showToast('请先点击「刷新 GitHub 列表」', true); return; }
+      state.remoteCatalog.filters
+        .filter(f => f.repoFolder === 'ROOT' || f.styleName === 'Default')
+        .forEach(f => state.selectedSet.add(f.repoPath));
+      state.expandedFolders.add('ROOT');
+      updateSummary();
+      renderRemoteList();
+    }
+
+    function clearSelection() {
+      state.selectedSet.clear();
+      updateSummary();
+      renderRemoteList();
+    }
+
+    async function syncSelected() {
+      const paths = Array.from(state.selectedSet);
+      if (paths.length === 0) {
+        showToast('请先在「GitHub 仓库挑选」中勾选至少一个过滤器', true);
+        switchMainTab('remote');
+        return;
+      }
+      const btn = document.getElementById('btnSyncNow');
+      btn.disabled = true;
+      btn.textContent = '同步中...';
+      try {
+        const res = await api('/api/sync', {
+          method: 'POST',
+          body: JSON.stringify({
+            selectedFilterPaths: paths,
+            stripCustomSounds: document.getElementById('cfgStripSounds').checked,
+            forceRefreshRemote: !state.remoteCatalog
+          })
+        });
+        showToast(res.message);
+        await loadStatus();
+        switchMainTab('local');
+      } catch (e) {
+        showToast('同步失败：' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '同步已选过滤器';
+      }
+    }
+
+    async function syncSingle(repoPath, outputFileName) {
+      state.selectedSet.add(repoPath);
+      try {
+        const res = await api('/api/sync', {
+          method: 'POST',
+          body: JSON.stringify({
+            selectedFilterPaths: Array.from(state.selectedSet),
+            activeFilterFileName: outputFileName,
+            stripCustomSounds: document.getElementById('cfgStripSounds').checked,
+            forceRefreshRemote: false
+          })
+        });
+        showToast(res.message);
+        await loadStatus();
+        await openLootPreview('local', outputFileName, outputFileName);
+      } catch (e) {
+        showToast('下载失败：' + e.message, true);
+      }
+    }
+
+    async function setActiveFilter(fileName) {
+      try {
+        const res = await api('/api/active-filter', {
+          method: 'POST',
+          body: JSON.stringify({ fileName, updateGameIni: true })
+        });
+        showToast(res.message);
+        await loadStatus();
+        await openLootPreview('local', fileName, fileName);
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    function renderLocalFilters() {
+      const wrap = document.getElementById('localTableWrap');
+      if (!state.localFilters.length) {
+        wrap.innerHTML = `<div style="padding:28px 12px; text-align:center; color:var(--muted); font-size:13px;">
+          当前目标目录还没有任何 .filter 文件。<br/>
+          <button class="btn-accent btn-sm" style="margin-top:10px;" onclick="fetchRemoteCatalog(true)">立即拉取 GitHub 仓库</button>
+        </div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>本地文件名</th>
+              <th>来源</th>
+              <th>大小</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${state.localFilters.map(f => {
+              const safeName = escapeHtml(f.fileName);
+              const isPreviewing = state.previewCtx.sourceType === 'local' && state.previewCtx.target === f.fileName;
+              return `
+                <tr class="${isPreviewing ? 'previewing-row' : ''}">
+                  <td>
+                    <div style="font-weight:600; word-break:break-all;">${safeName}</div>
+                    <div style="font-size:11px; color:var(--muted);">
+                      ${fmtTime(f.lastModified)}
+                      ${f.isActiveInConfig ? '<span class="badge badge-ok" style="margin-left:5px;">当前主用</span>' : ''}
+                      ${isPreviewing ? '<span class="badge badge-blue" style="margin-left:4px;">右侧预览中</span>' : ''}
+                    </div>
+                  </td>
+                  <td>${f.isManagedNeverSink ? '<span class="badge badge-gold">NeverSink</span>' : '<span class="badge badge-muted">其他本地</span>'}</td>
+                  <td>${fmtBytes(f.sizeBytes)}</td>
+                  <td style="display:flex; gap:5px; flex-wrap:wrap;">
+                    <button class="btn-sm btn-accent" data-name="${safeName}" onclick="openLootPreview('local', this.dataset.name, this.dataset.name)">预览 SVG</button>
+                    <button class="btn-sm ${f.isActiveInConfig ? 'btn-primary' : ''}" data-name="${safeName}" onclick="setActiveFilter(this.dataset.name)">
+                      ${f.isActiveInConfig ? '已启用' : '设为当前使用'}
+                    </button>
+                    <button class="btn-sm" data-name="${safeName}" onclick="previewLocal(this.dataset.name)">源码</button>
+                    <button class="btn-sm btn-danger" data-name="${safeName}" onclick="deleteLocal(this.dataset.name)">删除</button>
+                  </td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    async function openLootPreview(sourceType, target, displayName) {
+      state.previewCtx = { sourceType, target, displayName, data: null, svgMarkup: '' };
+      document.getElementById('lootPreviewSub').textContent = `正在解析：${displayName} ...`;
+      renderLocalFilters();
+      await reloadLootPreview();
+    }
+
+    async function reloadLootPreview() {
+      if (!state.previewCtx.target) return;
+      const areaLevel = Number(document.getElementById('previewAreaLevel').value || 78);
+      try {
+        const res = await api('/api/preview-filter', {
+          method: 'POST',
+          body: JSON.stringify({
+            sourceType: state.previewCtx.sourceType,
+            target: state.previewCtx.target,
+            areaLevel
+          })
+        });
+        state.previewCtx.data = res;
+        document.getElementById('lootPreviewSub').textContent =
+          `${state.previewCtx.displayName}（${res.sourceType === 'local' ? '本地' : '仓库'} · ${res.totalRulesParsed} 条规则 · ${res.areaLevel} 级区域）`;
+        renderLootPreviewSvg();
+      } catch (e) {
+        document.getElementById('svgStageWrap').innerHTML =
+          `<div style="padding:24px;color:var(--err);font-size:12.5px;">预览解析失败：${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function beamHex(beamText) {
+      if (!beamText) return null;
+      const token = beamText.split(/\s+/)[0].toLowerCase();
+      const map = {
+        red: '#ef4444', green: '#22c55e', blue: '#3b82f6', brown: '#d97706',
+        white: '#f8fafc', yellow: '#facc15', cyan: '#06b6d4', grey: '#9ca3af',
+        orange: '#f97316', pink: '#ec4899', purple: '#a855f7'
+      };
+      return map[token] || '#eab308';
+    }
+
+    function iconColorHex(iconText) {
+      if (!iconText) return '#facc15';
+      const parts = iconText.split(/\s+/);
+      return beamHex(parts[1] || parts[0]) || '#facc15';
+    }
+
+    function estimateLabelWidth(text, fontPx) {
+      let units = 0;
+      for (const ch of text) {
+        units += ch.charCodeAt(0) > 255 ? 1.05 : 0.62;
+      }
+      return Math.max(88, Math.round(units * fontPx + 26));
+    }
+
+    function renderLootPreviewSvg() {
+      const data = state.previewCtx.data;
+      if (!data) return;
+
+      const showHidden = document.getElementById('previewShowHidden').checked;
+      const items = data.items || [];
+      const shownCount = items.filter(i => i.visible).length;
+      const hiddenCount = items.length - shownCount;
+      document.getElementById('lootPreviewStats').textContent = `显示 ${shownCount} · 隐藏 ${hiddenCount}`;
+
+      const list = showHidden ? items : items.filter(i => i.visible);
+      if (list.length === 0) {
+        document.getElementById('svgStageWrap').innerHTML =
+          '<div style="padding:28px;text-align:center;color:var(--muted);font-size:12.5px;">当前严格度隐藏了全部示例物品（勾选上方「显示被隐藏项」可对比查看）。</div>';
+        return;
+      }
+
+      const svgW = 640;
+      const colW = 300;
+      const padX = 14;
+      const rowH = 42;
+      const topBar = 30;
+      const rows = Math.ceil(list.length / 2);
+      const svgH = topBar + rows * rowH + 22;
+
+      const gradients = [];
+      const nodes = [];
+
+      list.forEach((it, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const cellX = padX + col * (colW + 12);
+        const cellY = topBar + row * rowH;
+
+        const fontPx = Math.max(11, Math.min(18, Math.round(it.fontSize * 0.42)));
+        const pillText = it.displayNameZh;
+        const hasIcon = !!it.minimapIcon;
+        const iconSpace = hasIcon ? 18 : 0;
+        const pillW = Math.min(colW - 6, estimateLabelWidth(pillText, fontPx) + iconSpace);
+        const pillH = Math.max(24, fontPx + 11);
+        const pillX = cellX;
+        const pillY = cellY + Math.round((rowH - pillH) / 2);
+        const opacity = it.visible ? '1' : '0.34';
+        const dashAttr = it.visible ? '' : 'stroke-dasharray="4 3"';
+
+        const bColor = beamHex(it.beamColor);
+        let beamSvg = '';
+        if (bColor && it.visible) {
+          const gid = `beam_${idx}`;
+          gradients.push(`
+            <linearGradient id="${gid}" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="${bColor}" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="${bColor}" stop-opacity="0"/>
+            </linearGradient>`);
+          const bx = pillX + Math.round(pillW / 2) - 2;
+          beamSvg = `<rect x="${bx}" y="${Math.max(4, pillY - 22)}" width="4" height="22" fill="url(#${gid})" rx="2"/>`;
+        }
+
+        let iconSvg = '';
+        if (hasIcon) {
+          const ic = iconColorHex(it.minimapIcon);
+          const cx = pillX + 12;
+          const cy = pillY + Math.round(pillH / 2);
+          iconSvg = `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${ic}" stroke="#0b0d12" stroke-width="1"/>`;
+        }
+
+        const tagText = it.visible ? (it.alertSound ? '♪' : '') : '已隐藏';
+        const tagSvg = tagText
+          ? `<text x="${pillX + pillW + 6}" y="${pillY + Math.round(pillH / 2) + 4}" fill="${it.visible ? '#93c5fd' : '#f87171'}" font-size="11" font-family="Microsoft YaHei UI, sans-serif">${escapeHtml(tagText)}</text>`
+          : '';
+
+        const tip = `${it.displayNameZh} (${it.baseType}) | ${it.visible ? '显示' : '隐藏'} | 第 ${it.matchedLine} 行 ${it.matchedComment || ''}`;
+
+        nodes.push(`
+          <g opacity="${opacity}">
+            <title>${escapeHtml(tip)}</title>
+            ${beamSvg}
+            <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="3"
+              fill="${escapeHtml(it.backgroundColor)}" stroke="${escapeHtml(it.borderColor)}" stroke-width="1.4" ${dashAttr}/>
+            ${iconSvg}
+            <text x="${pillX + 10 + iconSpace}" y="${pillY + Math.round(pillH / 2) + Math.round(fontPx * 0.35)}"
+              fill="${escapeHtml(it.textColor)}" font-size="${fontPx}" font-weight="700"
+              font-family="Microsoft YaHei UI, Segoe UI, sans-serif">${escapeHtml(pillText)}</text>
+            ${tagSvg}
+          </g>`);
+      });
+
+      const svgMarkup = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">
+          <defs>
+            <radialGradient id="groundGlow" cx="50%" cy="45%" r="65%">
+              <stop offset="0%" stop-color="#1d222e"/>
+              <stop offset="100%" stop-color="#080a0f"/>
+            </radialGradient>
+            <pattern id="stoneGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+              <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+            </pattern>
+            ${gradients.join('')}
+          </defs>
+          <rect width="${svgW}" height="${svgH}" fill="url(#groundGlow)"/>
+          <rect width="${svgW}" height="${svgH}" fill="url(#stoneGrid)"/>
+          <text x="14" y="19" fill="#98a2b3" font-size="11.5" font-family="Microsoft YaHei UI, sans-serif">
+            流放之路2 地面掉落模拟 · ${escapeHtml(data.filterName)} · ${data.areaLevel}级区域（悬停标签看命中规则）
+          </text>
+          ${nodes.join('')}
+        </svg>`;
+
+      state.previewCtx.svgMarkup = svgMarkup;
+      document.getElementById('svgStageWrap').innerHTML = svgMarkup;
+    }
+
+    function openZoomSvg() {
+      if (!state.previewCtx.svgMarkup) {
+        showToast('当前还没有生成预览图', true);
+        return;
+      }
+      document.getElementById('zoomSvgTitle').textContent = `SVG 放大预览 · ${state.previewCtx.displayName}`;
+      document.getElementById('zoomSvgBody').innerHTML = state.previewCtx.svgMarkup;
+      document.getElementById('zoomSvgDialog').showModal();
+    }
+
+    function downloadPreviewSvg() {
+      if (!state.previewCtx.svgMarkup) {
+        showToast('当前还没有生成预览图', true);
+        return;
+      }
+      const blob = new Blob([state.previewCtx.svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(state.previewCtx.displayName || 'filter-preview').replace(/[^a-zA-Z0-9._-]+/g, '_')}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function previewLocal(fileName) {
+      try {
+        const data = await api('/api/local-filter/preview?fileName=' + encodeURIComponent(fileName));
+        document.getElementById('previewTitle').textContent = `${data.fileName}（源码前 120 行）`;
+        document.getElementById('previewContent').textContent = data.content;
+        document.getElementById('previewDialog').showModal();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function deleteLocal(fileName) {
+      if (!confirm(`确定要从本地删除过滤器 "${fileName}" 吗？`)) return;
+      try {
+        const res = await api('/api/local-filter?fileName=' + encodeURIComponent(fileName), { method: 'DELETE' });
+        showToast(res.message);
+        await loadStatus();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    async function saveSettings() {
+      try {
+        await api('/api/config', {
+          method: 'POST',
+          body: JSON.stringify({
+            targetFilterDir: document.getElementById('cfgTargetDir').value,
+            proxyMode: document.getElementById('cfgProxyMode').value,
+            customProxyUrl: document.getElementById('cfgCustomProxy').value,
+            githubMirrorPrefix: document.getElementById('cfgMirrorPrefix').value,
+            autoSyncIntervalMinutes: Number(document.getElementById('cfgAutoInterval').value || 0),
+            autoSyncOnStart: document.getElementById('cfgAutoOnStart').checked,
+            stripCustomSounds: document.getElementById('cfgStripSounds').checked,
+            selectedFilterPaths: Array.from(state.selectedSet)
+          })
+        });
+        showToast('设置已保存');
+        await loadStatus();
+      } catch (e) {
+        showToast('保存失败：' + e.message, true);
+      }
+    }
+
+    function renderLogs(logs) {
+      const box = document.getElementById('logsBox');
+      if (!logs.length) {
+        box.innerHTML = '<div style="color:var(--muted);">暂无日志</div>';
+        return;
+      }
+      box.innerHTML = logs.map(l => `
+        <div class="log-line">
+          <span class="log-time">[${new Date(l.timestamp).toLocaleTimeString('zh-CN')}]</span>
+          <span class="log-${escapeHtml(l.level)}">[${escapeHtml(l.level)}]</span>
+          <span>${escapeHtml(l.message)}</span>
+        </div>`).join('');
+    }
+
+    async function openFolder() {
+      try {
+        await api('/api/open-folder', { method: 'POST' });
+      } catch (e) {
+        showToast('打开目录失败：' + e.message, true);
+      }
+    }
+
+    async function shutdownServer() {
+      if (!confirm('确认关闭本地过滤器同步服务？')) return;
+      try {
+        await api('/api/shutdown', { method: 'POST' });
+        document.body.innerHTML = '<div style="padding:48px;text-align:center;color:#98a2b3;"><h2>服务已关闭</h2><p>你可以安全关闭此网页标签，需要时重新双击 PoE2FilterSync.exe 即可。</p></div>';
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>
